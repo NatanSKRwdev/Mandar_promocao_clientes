@@ -1,0 +1,7 @@
+services:
+  teste-instalador:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: disparador-teste
+    isolation: process

@@ -1,0 +1,20 @@
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>F:\Users\NATAN\Documents\Codigos\Mandar_promoção_clientes\InstaladorFinal</HostFolder>
+      <SandboxFolder>C:\Instalador</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>F:\Users\NATAN\Documents\Codigos\Mandar_promoção_clientes\testes</HostFolder>
+      <SandboxFolder>C:\Testes</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <!-- Abre a pasta do instalador automaticamente ao entrar no Sandbox -->
+    <Command>explorer.exe C:\Instalador</Command>
+  </LogonCommand>
+  <Networking>Enable</Networking>
+  <vGPU>Enable</vGPU>
+</Configuration>

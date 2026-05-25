@@ -1,0 +1,10 @@
+{
+  "name": "wa-sender",
+  "version": "1.0.0",
+  "description": "WhatsApp bulk sender using whatsapp-web.js",
+  "main": "index.js",
+  "dependencies": {
+    "qrcode": "^1.5.3",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}

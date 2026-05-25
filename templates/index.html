@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disparador de Promocoes</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b22;
+      --border:    #30363d;
+      --accent:    #2f81f7;
+      --accent-h:  #388bfd;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --success:   #3fb950;
+      --danger:    #f85149;
+      --warn:      #d29922;
+      --radius:    10px;
+    }
+
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+    /* ── LAYOUT ── */
+    .app { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header h1 { font-size: 16px; font-weight: 600; letter-spacing: .02em; }
+    header .badge { font-size: 11px; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 20px; }
+
+    .main { display: grid; grid-template-columns: 1fr 400px; overflow: hidden; }
+
+    /* ── PANELS ── */
+    .panel { display: flex; flex-direction: column; padding: 20px; gap: 16px; overflow-y: auto; }
+    .panel-left  { border-right: 1px solid var(--border); }
+    .panel-right { background: var(--surface); }
+
+    /* ── SECTION ── */
+    .section { display: flex; flex-direction: column; gap: 10px; }
+    .section-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 32px 24px; text-align: center; cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(47,129,247,.06); }
+    .upload-zone input { display: none; }
+    .upload-zone p { color: var(--muted); line-height: 1.6; }
+    .upload-zone strong { color: var(--text); }
+    .manual-form {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr auto;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(22,27,34,.9);
+      align-items: end;
+    }
+    .manual-form .field label { margin-bottom: 4px; font-size: 11px; }
+    .manual-form .btn { width: auto; min-width: 120px; }
+    .message-hints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+    .hint-token {
+      border: 1px solid rgba(47,129,247,.25);
+      background: rgba(47,129,247,.08);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .hint-token:hover { background: rgba(47,129,247,.16); }
+    .image-upload {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: rgba(13,17,23,.65);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .image-upload.drag { border-color: var(--accent); background: rgba(47,129,247,.06); }
+    .image-upload input { display: none; }
+    .image-drop {
+      cursor: pointer;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.6;
+      padding: 10px;
+    }
+    .image-preview {
+      display: none;
+      gap: 12px;
+      align-items: center;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.03);
+    }
+    .image-preview img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .image-preview div {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* ── TABLE ── */
+    .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: calc(100vh - 280px); }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      position: sticky; top: 0; background: #1c2128; padding: 10px 12px;
+      text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    tbody tr.no-phone { opacity: .5; }
+    td { padding: 10px 12px; vertical-align: middle; }
+    td.mono { font-family: 'Courier New', monospace; font-size: 12px; color: var(--muted); }
+    .table-input {
+      width: 100%;
+      background: rgba(13,17,23,.9);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .table-input:hover { border-color: rgba(47,129,247,.25); }
+    .table-input:focus { outline: none; border-color: var(--accent); }
+    .table-input.phone { font-family: 'Courier New', monospace; }
+    .pill {
+      display: inline-block; font-size: 11px; padding: 2px 7px;
+      border-radius: 20px; font-weight: 500;
+    }
+    .pill-ok  { background: rgba(63,185,80,.15); color: var(--success); }
+    .pill-err { background: rgba(248,81,73,.12);  color: var(--danger); }
+
+    .cb-cell { width: 36px; text-align: center; }
+    input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+    /* ── FORM ELEMENTS ── */
+    label { font-size: 12px; font-weight: 500; color: var(--muted); display: block; margin-bottom: 6px; }
+    textarea, input[type=text] {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text); padding: 10px 12px;
+      font-family: inherit; font-size: 13px; resize: vertical;
+      transition: border-color .15s;
+    }
+    textarea:focus, input[type=text]:focus { outline: none; border-color: var(--accent); }
+    textarea { min-height: 110px; }
+
+    /* ── TOGGLE ── */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+    .toggle-row span { font-size: 13px; font-weight: 500; }
+    .toggle-row small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .toggle { position: relative; display: inline-block; width: 40px; height: 22px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: var(--border); border-radius: 22px; cursor: pointer; transition: .2s;
+    }
+    .slider::before {
+      content: ''; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: .2s;
+    }
+    .toggle input:checked + .slider { background: var(--accent); }
+    .toggle input:checked + .slider::before { transform: translateX(18px); }
+
+    /* ── PREVIEW BOX ── */
+    .preview {
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; font-size: 12px; color: var(--muted); line-height: 1.6;
+      white-space: pre-wrap; word-break: break-word; min-height: 60px;
+      max-height: 140px; overflow-y: auto;
+    }
+    .preview .email-part { color: var(--accent); }
+    .preview-media {
+      margin-bottom: 12px;
+      width: 100%;
+      max-height: 160px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 18px; border: none; border-radius: var(--radius);
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s, background .15s;
+      width: 100%;
+    }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:not(:disabled):hover { background: var(--accent-h); }
+    .btn-danger  { background: rgba(248,81,73,.15); color: var(--danger); border: 1px solid rgba(248,81,73,.3); }
+    .btn-danger:not(:disabled):hover { background: rgba(248,81,73,.25); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:not(:disabled):hover { border-color: var(--text); color: var(--text); }
+
+    /* ── PROGRESS ── */
+    .progress-wrap { display: flex; flex-direction: column; gap: 8px; }
+    .progress-bar-bg { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
+    .progress-stats { display: flex; gap: 16px; font-size: 12px; }
+    .stat { display: flex; flex-direction: column; gap: 2px; }
+    .stat .val { font-size: 18px; font-weight: 700; }
+    .stat .lbl { color: var(--muted); font-size: 11px; }
+    .stat-ok  .val { color: var(--success); }
+    .stat-err .val { color: var(--danger); }
+    .stat-skip .val { color: var(--warn); }
+    .progress-meta {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .progress-meta strong { color: var(--text); font-weight: 600; }
+
+    /* ── LOG ── */
+    .log-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 12px; font-family: 'Courier New', monospace; font-size: 11px;
+      color: var(--muted); line-height: 1.7; max-height: 140px; overflow-y: auto;
+    }
+    .log-line.ok   { color: var(--success); }
+    .log-line.err  { color: var(--danger); }
+    .log-line.info { color: var(--accent); }
+
+    /* ── STATUS BANNER ── */
+    .status-banner {
+      padding: 8px 14px; border-radius: var(--radius); font-size: 12px; font-weight: 500;
+      display: none;
+    }
+    .status-banner.qr   { display: block; background: rgba(210,153,34,.1);  color: var(--warn);    border: 1px solid rgba(210,153,34,.3); }
+    .status-banner.done { display: block; background: rgba(63,185,80,.1);   color: var(--success); border: 1px solid rgba(63,185,80,.3); }
+    .status-banner.err  { display: block; background: rgba(248,81,73,.1);   color: var(--danger);  border: 1px solid rgba(248,81,73,.3); }
+
+    /* ── EMPTY STATE ── */
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+    .empty p { margin-top: 8px; font-size: 13px; }
+
+    /* ── SELECTION BAR ── */
+    .sel-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; background: rgba(47,129,247,.08); border: 1px solid rgba(47,129,247,.2); border-radius: var(--radius); font-size: 12px; }
+    .sel-bar a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+    .table-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .table-tools .search-wrap { flex: 1; }
+    .table-tools .table-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+    /* ── DIVIDER ── */
+    .divider { border: none; border-top: 1px solid var(--border); }
+    .source-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--muted);
+      border: 1px solid rgba(139,148,158,.25);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      padding: 20px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: min(760px, 100%);
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      background: #151b23;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-card h3 { font-size: 18px; }
+    .modal-card p { color: var(--muted); line-height: 1.6; font-size: 13px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+    .modal-actions .btn { width: auto; min-width: 150px; }
+    .dup-group {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(255,255,255,.02);
+    }
+    .dup-group-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .dup-options { display: flex; flex-direction: column; gap: 8px; }
+    .dup-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: rgba(13,17,23,.7);
+    }
+    .dup-option:hover { border-color: rgba(47,129,247,.2); }
+    .dup-option-main { color: var(--text); font-size: 13px; }
+    .dup-option-sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    @media (max-width: 1080px) {
+      .main { grid-template-columns: 1fr; }
+      .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    @media (max-width: 760px) {
+      .manual-form { grid-template-columns: 1fr; }
+      .table-tools, .sel-bar, .progress-stats, .progress-meta { flex-direction: column; align-items: stretch; }
+      .modal-actions .btn { width: 100%; }
+    }
+
+    /* ── SCROLL ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <h1>Disparador de Promocoes</h1>
+    <span class="badge" id="hdrCount" style="display:none"></span>
+  </header>
+
+  <div class="main">
+
+    <!-- LEFT: customers -->
+    <div class="panel panel-left">
+
+      <div class="section">
+        <span class="section-title">Clientes</span>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="csvInput" accept=".csv" />
+          <p><strong>Clique ou arraste um arquivo CSV</strong><br>O sistema identifica automaticamente nome, e-mail e telefone</p>
+        </div>
+        <div class="manual-form">
+          <div class="field">
+            <label for="newName">Nome</label>
+            <input type="text" id="newName" placeholder="Nome do cliente" />
+          </div>
+          <div class="field">
+            <label for="newEmail">E-mail</label>
+            <input type="text" id="newEmail" placeholder="cliente@email.com" />
+          </div>
+          <div class="field">
+            <label for="newPhone">Telefone</label>
+            <input type="text" id="newPhone" placeholder="5511999999999" />
+          </div>
+          <button class="btn btn-primary" id="btnAddCustomer">Adicionar cliente</button>
+        </div>
+      </div>
+
+      <div id="tableSection" style="display:none;" class="section">
+        <div class="table-tools">
+          <div class="search-wrap">
+            <input type="text" id="searchInput" placeholder="Buscar cliente por nome, e-mail ou telefone..." />
+          </div>
+          <div class="table-meta" id="tableMeta"></div>
+        </div>
+        <div class="status-banner" id="saveBanner" style="display:none;"></div>
+        <div class="sel-bar">
+          <span id="selLabel">0 selecionados</span>
+          <span>
+            <a id="selAll">Todos</a> &nbsp;|&nbsp;
+            <a id="selNone">Nenhum</a> &nbsp;|&nbsp;
+            <a id="selPhone">Apenas com telefone</a>
+          </span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="cb-cell"><input type="checkbox" id="checkAll" /></th>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Telefone</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="customerTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="emptyState" class="empty" style="display:none;">
+        <p>Nenhum cliente carregado ainda.</p>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: config + send -->
+    <div class="panel panel-right">
+
+      <!-- Message -->
+      <div class="section">
+        <span class="section-title">Mensagem</span>
+        <div>
+          <label>Texto da promocao</label>
+          <textarea id="msgText" placeholder="Escreva aqui a sua mensagem de promocao para os clientes..."></textarea>
+          <div class="message-hints">
+            <span>Variaveis disponiveis:</span>
+            <button type="button" class="hint-token" data-token="{nome}">{nome}</button>
+            <button type="button" class="hint-token" data-token="{email}">{email}</button>
+            <button type="button" class="hint-token" data-token="{telefone}">{telefone}</button>
+          </div>
+        </div>
+        <div class="image-upload" id="imageUpload">
+          <input type="file" id="imageInput" accept="image/png,image/jpeg,image/gif,video/mp4" />
+          <div class="image-drop" id="imageDrop">
+            <strong>Adicionar imagem do disparo</strong><br>JPEG, PNG, GIF estatico ou MP4 curto. A mensagem sera enviada como legenda.
+          </div>
+          <div class="image-preview" id="imagePreview">
+            <img id="imageThumb" alt="Preview da imagem" />
+            <div>
+              <strong id="imageName">Imagem selecionada</strong>
+              <span id="imageInfo">Pronta para envio</span>
+            </div>
+          </div>
+          <button class="btn btn-ghost" id="btnRemoveImage" type="button" style="display:none;">Remover imagem</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Email toggle -->
+      <div class="section">
+        <span class="section-title">E-mail no final da mensagem</span>
+        <div class="toggle-row">
+          <div>
+            <span>Incluir e-mail do cliente</span>
+            <small>Adiciona instrucao de verificacao ao final</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="emailToggle" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="emailTextWrap">
+          <label>Texto com e-mail (use <code style="color:var(--accent)">{email}</code> para inserir o endereco)</label>
+          <input type="text" id="emailText"
+            value="Verifique seu e-mail ({email}) para aceitar nosso convite no nosso site." />
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Preview -->
+      <div class="section">
+        <span class="section-title">Preview da mensagem</span>
+        <div class="preview" id="previewBox">A mensagem aparecera aqui conforme voce digita.</div>
+      </div>
+
+      <hr class="divider" />
+
+      <hr class="divider" />
+
+      <!-- Send -->
+      <div class="section">
+        <span class="section-title">Envio</span>
+
+        <div class="status-banner" id="statusBanner"></div>
+
+        <div class="progress-wrap" id="progressWrap" style="display:none;">
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressBar" style="width:0%"></div></div>
+          <div class="progress-stats">
+            <div class="stat stat-ok">  <span class="val" id="sSent">0</span><span class="lbl">Enviados</span></div>
+            <div class="stat stat-err"> <span class="val" id="sFailed">0</span><span class="lbl">Falhas</span></div>
+            <div class="stat stat-skip"><span class="val" id="sSkip">0</span><span class="lbl">Pulados</span></div>
+            <div class="stat">          <span class="val" id="sTotal">0</span><span class="lbl">Total</span></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted)">Atual: <span id="sCurrent" style="color:var(--text)">—</span></div>
+          <div class="progress-meta">
+            <span>Velocidade: <strong id="sSpeed">0,0 msg/min</strong></span>
+            <span id="etaWrap">Tempo restante: <strong>--</strong></span>
+            <span>Tempo decorrido: <strong id="sElapsed">0s</strong></span>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </div>
+
+        <button class="btn btn-primary" id="btnSend">Enviar para todos pelo WhatsApp</button>
+        <button class="btn btn-danger"  id="btnStop" style="display:none;">Parar envio</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="mergeModal">
+  <div class="modal-card">
+    <h3>Ja existem clientes carregados</h3>
+    <p id="mergeText">Escolha se deseja substituir a lista atual ou mesclar com os novos clientes do CSV.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="mergeCancel" type="button">Cancelar</button>
+      <button class="btn btn-danger" id="mergeReplace" type="button">Substituir tudo</button>
+      <button class="btn btn-primary" id="mergeAppend" type="button">Mesclar com os atuais</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="duplicatesModal">
+  <div class="modal-card">
+    <h3>Numeros duplicados encontrados</h3>
+    <p>Escolha qual cliente manter em cada grupo ou preserve todos. A lista so sera alterada quando voce confirmar.</p>
+    <div id="duplicatesContent"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="duplicatesIgnore" type="button">Ignorar</button>
+      <button class="btn btn-primary" id="duplicatesConfirm" type="button">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────
+  let customers = [];
+  let selected  = new Set();
+  let polling   = null;
+  let imageBase64 = null;
+  let pendingUploadCustomers = null;
+  let pendingDuplicateGroups = [];
+  let customerCounter = 0;
+
+  // ── Elements ────────────────────────────────────────────────────────────
+  const uploadZone    = document.getElementById('uploadZone');
+  const csvInput      = document.getElementById('csvInput');
+  const tableSection  = document.getElementById('tableSection');
+  const customerTable = document.getElementById('customerTable');
+  const checkAll      = document.getElementById('checkAll');
+  const selLabel      = document.getElementById('selLabel');
+  const hdrCount      = document.getElementById('hdrCount');
+  const searchInput   = document.getElementById('searchInput');
+  const tableMeta     = document.getElementById('tableMeta');
+  const saveBanner    = document.getElementById('saveBanner');
+  const newName       = document.getElementById('newName');
+  const newEmail      = document.getElementById('newEmail');
+  const newPhone      = document.getElementById('newPhone');
+  const btnAddCustomer= document.getElementById('btnAddCustomer');
+
+  const msgText       = document.getElementById('msgText');
+  const emailToggle   = document.getElementById('emailToggle');
+  const emailTextWrap = document.getElementById('emailTextWrap');
+  const emailText     = document.getElementById('emailText');
+  const previewBox    = document.getElementById('previewBox');
+  const hintButtons   = document.querySelectorAll('.hint-token');
+  const imageUpload   = document.getElementById('imageUpload');
+  const imageInput    = document.getElementById('imageInput');
+  const imageDrop     = document.getElementById('imageDrop');
+  const imagePreview  = document.getElementById('imagePreview');
+  const imageThumb    = document.getElementById('imageThumb');
+  const imageName     = document.getElementById('imageName');
+  const imageInfo     = document.getElementById('imageInfo');
+  const btnRemoveImage= document.getElementById('btnRemoveImage');
+  const mergeModal    = document.getElementById('mergeModal');
+  const mergeText     = document.getElementById('mergeText');
+  const mergeCancel   = document.getElementById('mergeCancel');
+  const mergeReplace  = document.getElementById('mergeReplace');
+  const mergeAppend   = document.getElementById('mergeAppend');
+  const duplicatesModal = document.getElementById('duplicatesModal');
+  const duplicatesContent = document.getElementById('duplicatesContent');
+  const duplicatesIgnore = document.getElementById('duplicatesIgnore');
+  const duplicatesConfirm = document.getElementById('duplicatesConfirm');
+
+  const statusBanner  = document.getElementById('statusBanner');
+  const progressWrap  = document.getElementById('progressWrap');
+  const progressBar   = document.getElementById('progressBar');
+  const sSent         = document.getElementById('sSent');
+  const sFailed       = document.getElementById('sFailed');
+  const sSkip         = document.getElementById('sSkip');
+  const sTotal        = document.getElementById('sTotal');
+  const sCurrent      = document.getElementById('sCurrent');
+  const sSpeed        = document.getElementById('sSpeed');
+  const sElapsed      = document.getElementById('sElapsed');
+  const etaWrap       = document.getElementById('etaWrap');
+  const logBox        = document.getElementById('logBox');
+  const btnSend       = document.getElementById('btnSend');
+  const btnStop       = document.getElementById('btnStop');
+  let saveTimer       = null;
+
+  // ── Upload ──────────────────────────────────────────────────────────────
+  uploadZone.addEventListener('click', () => csvInput.click());
+  csvInput.addEventListener('change', e => { if (e.target.files[0]) uploadFile(e.target.files[0]); });
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault(); uploadZone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+  });
+
+  async function uploadFile(file) {
+    const fd = new FormData();
+    fd.append('file', file);
+    const r = await fetch('/upload', { method: 'POST', body: fd });
+    const data = await r.json();
+    if (data.error) { alert(data.error); return; }
+
+    const importedCustomers = prepareCustomers(data.customers, { source: file.name });
+    if (customers.length > 0) {
+      pendingUploadCustomers = importedCustomers;
+      openMergeModal(importedCustomers.length);
+      return;
+    }
+
+    customers = importedCustomers;
+    renderTable({ resetSelection: true });
+    await persistCustomers(false);
+    await checkDuplicates();
+  }
+
+  function openMergeModal(incomingCount) {
+    mergeText.textContent = `Ja existem ${customers.length} clientes carregados. O novo CSV trouxe ${incomingCount} clientes.`;
+    mergeModal.classList.add('show');
+  }
+
+  function closeMergeModal() {
+    mergeModal.classList.remove('show');
+    csvInput.value = '';
+  }
+
+  // ── Table ───────────────────────────────────────────────────────────────
+  function nextCustomerKey() {
+    customerCounter += 1;
+    return `customer-${Date.now()}-${customerCounter}`;
+  }
+
+  function makeCustomerKey(customer, index) {
+    return customer._key || customer.id || `${customer.name}|${customer.email}|${customer.phone}|${index}`;
+  }
+
+  function prepareCustomer(customer, extra = {}) {
+    const phone = String(customer.phone || '').replace(/\D/g, '');
+    return {
+      id: String(customer.id || '').trim(),
+      name: String(customer.name || '').trim() || 'Sem nome',
+      email: String(customer.email || '').trim(),
+      phone,
+      has_phone: phone.length >= 8,
+      _source: extra.source || customer._source || '',
+      _key: customer._key || nextCustomerKey(),
+    };
+  }
+
+  function prepareCustomers(list, extra = {}) {
+    return (list || []).map(customer => prepareCustomer(customer, extra));
+  }
+
+  function getPersistableCustomers() {
+    return customers.map(({ _key, _source, ...customer }) => customer);
+  }
+
+  function setSaveBanner(type, text) {
+    saveBanner.className = 'status-banner';
+    clearTimeout(saveTimer);
+    if (!type) {
+      saveBanner.style.display = 'none';
+      saveBanner.textContent = '';
+      return;
+    }
+    saveBanner.classList.add(type);
+    saveBanner.style.display = '';
+    saveBanner.textContent = text;
+  }
+
+  async function persistCustomers(showSavedState = true) {
+    try {
+      setSaveBanner('qr', 'Salvando alterações dos clientes...');
+      const before = customers.slice();
+      const r = await fetch('/clientes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customers: getPersistableCustomers() }),
+      });
+      const data = await r.json();
+      if (data.error) throw new Error(data.error);
+
+      customers = data.customers.map((customer, index) => ({
+        ...prepareCustomer(customer),
+        _key: before[index]?._key || nextCustomerKey(),
+        _source: before[index]?._source || '',
+      }));
+      buildRows();
+      updateSelLabel();
+      updatePreview();
+
+      if (showSavedState) {
+        setSaveBanner('done', 'Alterações salvas.');
+        setTimeout(() => setSaveBanner(''), 1500);
+      } else {
+        setSaveBanner('');
+      }
+    } catch (err) {
+      setSaveBanner('err', err.message || 'Não foi possível salvar os clientes.');
+    }
+  }
+
+  function queuePersistCustomers() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      persistCustomers();
+    }, 500);
+  }
+
+  async function createManualCustomer() {
+    const customer = prepareCustomer({
+      id: '',
+      name: newName.value.trim(),
+      email: newEmail.value.trim(),
+      phone: newPhone.value.trim(),
+    }, { source: 'Cadastro manual' });
+    customers.unshift(customer);
+    if (customer.has_phone) selected.add(customer._key);
+    newName.value = '';
+    newEmail.value = '';
+    newPhone.value = '';
+    renderTable();
+    await persistCustomers(false);
+    if (customer.phone) {
+      await checkDuplicates([customer.phone]);
+    }
+    newName.focus();
+  }
+
+  function updateCustomerField(key, field, value) {
+    const customer = customers.find(c => c._key === key);
+    if (!customer) return;
+
+    customer[field] = value.trim();
+    if (field === 'phone') {
+      customer.phone = customer.phone.replace(/\D/g, '');
+      customer.has_phone = customer.phone.length >= 8;
+      if (!customer.has_phone) selected.delete(customer._key);
+    } else if (field === 'name') {
+      customer.name = customer.name || 'Sem nome';
+    }
+
+    updateSelLabel();
+    updatePreview();
+    queuePersistCustomers();
+  }
+
+  function getFilteredCustomers() {
+    const term = searchInput.value.trim().toLowerCase();
+    if (!term) return customers;
+
+    return customers.filter(c =>
+      (c.name || '').toLowerCase().includes(term) ||
+      (c.email || '').toLowerCase().includes(term) ||
+      (c.phone || '').toLowerCase().includes(term)
+    );
+  }
+
+  function renderTable({ resetSelection = false } = {}) {
+    if (!customers.length) {
+      tableSection.style.display = 'none';
+      document.getElementById('emptyState').style.display = 'block';
+      hdrCount.style.display = 'none';
+      updatePreview();
+      return;
+    }
+
+    tableSection.style.display = '';
+    document.getElementById('emptyState').style.display = 'none';
+
+    if (resetSelection) {
+      selected.clear();
+      customers.forEach(c => { if (c.has_phone) selected.add(c._key); });
+    }
+
+    buildRows();
+    updateSelLabel();
+    hdrCount.textContent = customers.length + ' clientes';
+    hdrCount.style.display = '';
+    updatePreview();
+  }
+
+  function buildRows() {
+    customerTable.innerHTML = '';
+    const filteredCustomers = getFilteredCustomers();
+
+    if (!filteredCustomers.length) {
+      customerTable.innerHTML = `<tr><td colspan="5" class="empty">Nenhum cliente encontrado para esta busca.</td></tr>`;
+      updateSelLabel();
+      return;
+    }
+
+    filteredCustomers.forEach(c => {
+      const tr = document.createElement('tr');
+      if (!c.has_phone) tr.classList.add('no-phone');
+
+      const isChecked = selected.has(c._key);
+      const sourceBadge = c._source ? `<span class="source-badge" title="${esc(c._source)}">${esc(c._source)}</span>` : '';
+      tr.innerHTML = `
+        <td class="cb-cell"><input type="checkbox" data-key="${esc(c._key)}" ${isChecked ? 'checked' : ''} ${!c.has_phone ? 'disabled' : ''}></td>
+        <td><input class="table-input" type="text" data-key="${esc(c._key)}" data-field="name" value="${esc(c.name)}">${sourceBadge}</td>
+        <td><input class="table-input" type="text" data-key="${esc(c._key)}" data-field="email" value="${esc(c.email)}" placeholder="Sem e-mail"></td>
+        <td><input class="table-input phone" type="text" data-key="${esc(c._key)}" data-field="phone" value="${esc(c.phone)}" placeholder="Sem telefone"></td>
+        <td>${c.has_phone
+          ? '<span class="pill pill-ok">Com telefone</span>'
+          : '<span class="pill pill-err">Sem telefone</span>'}</td>
+      `;
+      customerTable.appendChild(tr);
+    });
+
+    customerTable.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.addEventListener('change', e => {
+        const key = e.target.dataset.key;
+        if (e.target.checked) selected.add(key); else selected.delete(key);
+        updateSelLabel();
+        updatePreview();
+      });
+    });
+
+    customerTable.querySelectorAll('.table-input').forEach(input => {
+      input.addEventListener('change', e => {
+        updateCustomerField(e.target.dataset.key, e.target.dataset.field, e.target.value);
+      });
+    });
+  }
+
+  function updateSelLabel() {
+    const filteredCustomers = getFilteredCustomers();
+    const filteredWithPhone = filteredCustomers.filter(c => c.has_phone);
+    const filteredSelected = filteredWithPhone.filter(c => selected.has(c._key)).length;
+
+    selLabel.textContent = `${selected.size} selecionados`;
+    tableMeta.textContent = filteredCustomers.length === customers.length
+      ? `${customers.length} clientes`
+      : `${filteredCustomers.length} de ${customers.length} clientes`;
+
+    checkAll.indeterminate = filteredSelected > 0 && filteredSelected < filteredWithPhone.length;
+    checkAll.checked = filteredWithPhone.length > 0 && filteredSelected === filteredWithPhone.length;
+  }
+
+  function getDuplicateGroups(onlyPhones = null) {
+    const groups = new Map();
+    customers.forEach(customer => {
+      if (!customer.phone) return;
+      if (onlyPhones && !onlyPhones.includes(customer.phone)) return;
+      if (!groups.has(customer.phone)) groups.set(customer.phone, []);
+      groups.get(customer.phone).push(customer);
+    });
+    return Array.from(groups.entries())
+      .filter(([, group]) => group.length >= 2)
+      .map(([phone, group]) => ({ phone, group }));
+  }
+
+  function renderDuplicateModal(groups) {
+    pendingDuplicateGroups = groups;
+    duplicatesContent.innerHTML = '';
+
+    groups.forEach((entry, groupIndex) => {
+      const block = document.createElement('div');
+      block.className = 'dup-group';
+
+      const optionsHtml = entry.group.map(customer => `
+        <label class="dup-option">
+          <input type="radio" name="dup-${groupIndex}" value="${esc(customer._key)}">
+          <span>
+            <div class="dup-option-main">${esc(customer.name || 'Sem nome')}</div>
+            <div class="dup-option-sub">${esc(customer.email || 'Sem e-mail')}</div>
+          </span>
+        </label>
+      `).join('');
+
+      block.innerHTML = `
+        <div class="dup-group-title">Numero: ${esc(entry.phone)}</div>
+        <div class="dup-options">
+          ${optionsHtml}
+          <label class="dup-option">
+            <input type="radio" name="dup-${groupIndex}" value="keep-all" checked>
+            <span>
+              <div class="dup-option-main">Manter todos</div>
+              <div class="dup-option-sub">Nenhum cliente deste grupo sera removido.</div>
+            </span>
+          </label>
+        </div>
+      `;
+
+      duplicatesContent.appendChild(block);
+    });
+
+    duplicatesModal.classList.add('show');
+  }
+
+  function closeDuplicatesModal() {
+    duplicatesModal.classList.remove('show');
+    duplicatesContent.innerHTML = '';
+    pendingDuplicateGroups = [];
+  }
+
+  async function checkDuplicates(onlyPhones = null) {
+    const groups = getDuplicateGroups(onlyPhones);
+    if (!groups.length) return;
+    renderDuplicateModal(groups);
+  }
+
+  checkAll.addEventListener('change', e => {
+    getFilteredCustomers().forEach(c => {
+      if (c.has_phone) {
+        if (e.target.checked) selected.add(c._key);
+        else selected.delete(c._key);
+      }
+    });
+    buildRows(); updateSelLabel(); updatePreview();
+  });
+
+  document.getElementById('selAll').addEventListener('click', () => {
+    getFilteredCustomers().forEach(c => { if (c.has_phone) selected.add(c._key); });
+    buildRows(); updateSelLabel(); updatePreview();
+  });
+  document.getElementById('selNone').addEventListener('click', () => {
+    selected.clear(); buildRows(); updateSelLabel(); updatePreview();
+  });
+  document.getElementById('selPhone').addEventListener('click', () => {
+    getFilteredCustomers().forEach(c => { if (c.has_phone) selected.add(c._key); });
+    buildRows(); updateSelLabel(); updatePreview();
+  });
+
+  searchInput.addEventListener('input', () => {
+    buildRows();
+    updateSelLabel();
+  });
+
+  btnAddCustomer.addEventListener('click', () => {
+    createManualCustomer();
+  });
+
+  mergeCancel.addEventListener('click', () => {
+    pendingUploadCustomers = null;
+    closeMergeModal();
+  });
+
+  mergeReplace.addEventListener('click', async () => {
+    if (!pendingUploadCustomers) return;
+    customers = pendingUploadCustomers;
+    pendingUploadCustomers = null;
+    closeMergeModal();
+    renderTable({ resetSelection: true });
+    await persistCustomers(false);
+    await checkDuplicates();
+  });
+
+  mergeAppend.addEventListener('click', async () => {
+    if (!pendingUploadCustomers) return;
+    const appended = pendingUploadCustomers;
+    pendingUploadCustomers = null;
+    closeMergeModal();
+    customers = customers.concat(appended);
+    appended.forEach(customer => {
+      if (customer.has_phone) selected.add(customer._key);
+    });
+    renderTable();
+    await persistCustomers(false);
+    await checkDuplicates();
+  });
+
+  duplicatesIgnore.addEventListener('click', () => {
+    closeDuplicatesModal();
+    renderTable();
+  });
+
+  duplicatesConfirm.addEventListener('click', async () => {
+    const toRemove = new Set();
+
+    pendingDuplicateGroups.forEach((entry, groupIndex) => {
+      const choice = document.querySelector(`input[name="dup-${groupIndex}"]:checked`);
+      if (!choice || choice.value === 'keep-all') return;
+      entry.group.forEach(customer => {
+        if (customer._key !== choice.value) toRemove.add(customer._key);
+      });
+    });
+
+    if (toRemove.size > 0) {
+      customers = customers.filter(customer => !toRemove.has(customer._key));
+      toRemove.forEach(key => selected.delete(key));
+      renderTable();
+      await persistCustomers(false);
+    }
+
+    closeDuplicatesModal();
+  });
+
+  [newName, newEmail, newPhone].forEach(input => {
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createManualCustomer();
+      }
+    });
+  });
+
+  // ── Preview ─────────────────────────────────────────────────────────────
+  function getPreviewCustomer() {
+    return customers.find(customer => selected.has(customer._key)) || {
+      name: 'Joao Silva',
+      email: 'cliente@email.com',
+      phone: '5511999999999',
+    };
+  }
+
+  function applyTemplate(template, customer) {
+    return String(template || '')
+      .replace(/\{nome\}/gi, customer.name || 'Sem nome')
+      .replace(/\{email\}/gi, customer.email || '')
+      .replace(/\{telefone\}/gi, customer.phone || '');
+  }
+
+  function insertAtCursor(input, token) {
+    const start = input.selectionStart || 0;
+    const end = input.selectionEnd || 0;
+    input.value = `${input.value.slice(0, start)}${token}${input.value.slice(end)}`;
+    input.focus();
+    const nextPos = start + token.length;
+    input.setSelectionRange(nextPos, nextPos);
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const rawMessage = msgText.value.trim();
+    if (!rawMessage && !imageBase64) {
+      previewBox.textContent = 'A mensagem aparecera aqui conforme voce digita.';
+      return;
+    }
+
+    const sampleCustomer = getPreviewCustomer();
+    let full = applyTemplate(rawMessage, sampleCustomer);
+    let highlightedEmail = '';
+
+    if (emailToggle.checked) {
+      highlightedEmail = applyTemplate(emailText.value.trim(), sampleCustomer);
+      full += full ? `\n\n${highlightedEmail}` : highlightedEmail;
+    }
+
+    let html = '';
+    if (imageBase64) {
+      html += `<img class="preview-media" src="${imageBase64}" alt="Preview da imagem">`;
+    }
+
+    const escapedFull = esc(full);
+    if (highlightedEmail) {
+      html += escapedFull.replace(
+        esc(highlightedEmail),
+        `<span class="email-part">${esc(highlightedEmail)}</span>`
+      );
+    } else {
+      html += escapedFull;
+    }
+
+    previewBox.innerHTML = html || 'A mensagem aparecera aqui conforme voce digita.';
+  }
+
+  hintButtons.forEach(button => {
+    button.addEventListener('click', () => insertAtCursor(msgText, button.dataset.token));
+  });
+
+  msgText.addEventListener('input', updatePreview);
+  emailText.addEventListener('input', updatePreview);
+  emailToggle.addEventListener('change', () => {
+    emailTextWrap.style.display = emailToggle.checked ? '' : 'none';
+    updatePreview();
+  });
+
+  imageDrop.addEventListener('click', () => imageInput.click());
+  imageInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleMediaFile(e.target.files[0]);
+  });
+  imageUpload.addEventListener('dragover', e => {
+    e.preventDefault();
+    imageUpload.classList.add('drag');
+  });
+  imageUpload.addEventListener('dragleave', () => imageUpload.classList.remove('drag'));
+  imageUpload.addEventListener('drop', e => {
+    e.preventDefault();
+    imageUpload.classList.remove('drag');
+    if (e.dataTransfer.files[0]) handleMediaFile(e.dataTransfer.files[0]);
+  });
+  btnRemoveImage.addEventListener('click', clearSelectedImage);
+
+  function handleMediaFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      imageBase64 = reader.result;
+      imageThumb.src = reader.result;
+      imageName.textContent = file.name;
+      imageInfo.textContent = `${formatFileSize(file.size)} | ${file.type || 'arquivo'}`;
+      imagePreview.style.display = 'flex';
+      btnRemoveImage.style.display = '';
+      updatePreview();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearSelectedImage() {
+    imageBase64 = null;
+    imageInput.value = '';
+    imagePreview.style.display = 'none';
+    btnRemoveImage.style.display = 'none';
+    imageThumb.removeAttribute('src');
+    updatePreview();
+  }
+
+  // ── Send ─────────────────────────────────────────────────────────────────
+  btnSend.addEventListener('click', async () => {
+    const msg = msgText.value.trim();
+    if (!msg && !imageBase64) { alert('Escreva a mensagem ou adicione uma imagem antes de enviar.'); return; }
+    if (!selected.size) { alert('Selecione ao menos um cliente.'); return; }
+
+    const payload = {
+      customers: customers.filter(c => selected.has(c._key)).map(({ _key, _source, ...customer }) => customer),
+      message: msg,
+      includeEmail: emailToggle.checked,
+      emailText: emailText.value.trim(),
+      imageBase64,
+    };
+
+    const r = await fetch('/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    if (data.error) { alert(data.error); return; }
+
+    showProgress();
+    startPolling();
+  });
+
+  btnStop.addEventListener('click', async () => {
+    await fetch('/stop', { method: 'POST' });
+    btnStop.disabled = true;
+    btnStop.textContent = 'Parando...';
+  });
+
+  // ── Progress ─────────────────────────────────────────────────────────────
+  let lastLogCount = 0;
+
+  function showProgress() {
+    progressWrap.style.display = '';
+    btnSend.style.display = 'none';
+    btnStop.style.display = '';
+    btnStop.disabled = false;
+    btnStop.textContent = 'Parar envio';
+    setBanner('');
+    logBox.innerHTML = '';
+    lastLogCount = 0;
+    sSpeed.textContent = '0,0 msg/min';
+    sElapsed.textContent = '0s';
+    etaWrap.innerHTML = 'Tempo restante: <strong>--</strong>';
+  }
+
+  function startPolling() {
+    if (polling) clearInterval(polling);
+    polling = setInterval(pollStatus, 1500);
+  }
+
+  async function pollStatus() {
+    const r = await fetch('/status');
+    const s = await r.json();
+
+    sSent.textContent   = s.sent;
+    sFailed.textContent = s.failed;
+    sSkip.textContent   = s.skipped;
+    sTotal.textContent  = s.total;
+    sCurrent.textContent = s.current_name || '—';
+
+    sSpeed.textContent = `${formatRate(s.speed_per_min)} msg/min`;
+    sElapsed.textContent = formatDuration(s.elapsed_seconds || 0);
+    etaWrap.innerHTML = s.running
+      ? `Tempo restante: <strong>${formatDuration(s.eta_seconds)}</strong>`
+      : `Concluido em <strong>${formatDuration(s.elapsed_seconds || 0)}</strong>`;
+
+    const pct = s.total ? Math.round((s.sent + s.failed + s.skipped) / s.total * 100) : 0;
+    progressBar.style.width = pct + '%';
+
+    // Append new log lines
+    const newLogs = s.logs.slice(lastLogCount);
+    lastLogCount = s.logs.length;
+    newLogs.forEach(line => {
+      const div = document.createElement('div');
+      div.className = 'log-line ' + (line.includes('OK') ? 'ok' : line.includes('FALHOU') || line.includes('ERRO') ? 'err' : 'info');
+      div.textContent = line;
+      logBox.appendChild(div);
+    });
+    logBox.scrollTop = logBox.scrollHeight;
+
+    if (s.waiting_qr && s.qr_data_url) {
+      showQR(s.qr_data_url);
+    } else if (!s.waiting_qr) {
+      hideQR();
+    }
+
+    if (s.running && !s.waiting_qr) {
+      setBanner('');
+    }
+
+    if (!s.running) {
+      clearInterval(polling);
+      polling = null;
+      btnSend.style.display = '';
+      btnStop.style.display = 'none';
+      if (s.failed === 0 && s.sent > 0) {
+        setBanner('done', `Concluido. ${s.sent} mensagens enviadas com sucesso.`);
+      } else if (s.sent === 0 && s.failed > 0) {
+        setBanner('err', `Nenhuma mensagem enviada. ${s.failed} falhas. Verifique os logs acima.`);
+      } else if (s.sent > 0) {
+        setBanner('done', `Concluido. ${s.sent} enviadas, ${s.failed} falhas.`);
+      }
+    }
+  }
+
+  function setBanner(type, text) {
+    statusBanner.className = 'status-banner';
+    if (!type) { statusBanner.style.display = 'none'; return; }
+    statusBanner.classList.add(type);
+    statusBanner.textContent = text;
+    statusBanner.style.display = '';
+  }
+
+  // ── QR Code modal ────────────────────────────────────────────────────────
+  function showQR(dataUrl) {
+    let modal = document.getElementById('qrModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'qrModal';
+      modal.style.cssText = `
+        position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:1000;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+      `;
+      modal.innerHTML = `
+        <div style="background:#1e293b; border:1px solid #30363d; border-radius:12px; padding:28px 32px; text-align:center; max-width:340px;">
+          <p style="font-size:13px; font-weight:600; margin-bottom:4px;">Leia o QR Code com o celular</p>
+          <p style="font-size:11px; color:#8b949e; margin-bottom:16px;">Abra o WhatsApp > Dispositivos conectados > Conectar dispositivo</p>
+          <img id="qrImg" src="" style="width:260px; height:260px; border-radius:8px; background:#fff; padding:8px;" />
+          <p style="font-size:11px; color:#8b949e; margin-top:14px;">O QR expira em ~20 segundos. Um novo sera gerado automaticamente.</p>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+    modal.style.display = 'flex';
+    document.getElementById('qrImg').src = dataUrl;
+  }
+
+  function hideQR() {
+    const modal = document.getElementById('qrModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  // ── Utils ─────────────────────────────────────────────────────────────────
+  function formatRate(value) {
+    const num = Number(value || 0);
+    return num.toFixed(1).replace('.', ',');
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds || 0)));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    if (mins > 0) return `${mins} min ${secs} s`;
+    return `${secs}s`;
+  }
+
+  function formatFileSize(bytes) {
+    const size = Number(bytes || 0);
+    if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    if (size >= 1024) return `${Math.round(size / 1024)} KB`;
+    return `${size} B`;
+  }
+
+  function esc(s) {
+    if (!s) return '';
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  // ── Initialization ────────────────────────────────────────────────────────
+  async function loadSavedCustomers() {
+    try {
+      const r = await fetch('/clientes');
+      const data = await r.json();
+      if (data.customers && data.customers.length > 0) {
+        customers = prepareCustomers(data.customers);
+        renderTable({ resetSelection: true });
+      } else {
+        renderTable();
+      }
+    } catch (e) {
+      renderTable();
+    }
+  }
+
+  updatePreview();
+  loadSavedCustomers();
+</script>
+</body>
+</html>

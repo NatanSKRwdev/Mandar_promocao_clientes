@@ -1,0 +1,15 @@
+dist/
+dist_fresh/
+build/
+build_fresh/
+Output/
+InstaladorFinal/
+__pycache__/
+node_modules/
+wa_session/
+runtime/
+assets/*.zip
+assets/*.exe
+*.spec
+*.log
+.env
